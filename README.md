@@ -6,7 +6,7 @@
 
 - A lista vem ao vivo da planilha de respostas do formulário (só as colunas de nome, jogo, sinopse, gênero e link — os e-mails nunca são buscados).
 - Se a planilha não responder, o site usa a cópia salva dentro de `dados.js`.
-- Reenvio do mesmo projeto substitui o anterior. Link sem projeto do Scratch aparece como "link pendente".
+- Aluno que respondeu mais de uma vez aparece só com a resposta mais recente (mesmo e-mail + mesmo primeiro nome; o e-mail é usado só para agrupar, dentro da consulta ao Google, e não chega ao site). Link sem projeto do Scratch aparece como "link pendente".
 
 ## Rodar local
 
