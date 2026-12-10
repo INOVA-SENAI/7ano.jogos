@@ -114,7 +114,7 @@ main{max-width:1400px;margin:0 auto;padding:10px 40px 30px;display:grid;gap:44px
 .escudinho svg{width:58%;height:58%}
 .faixa{display:flex;align-items:center;gap:9px;padding:7px 10px 9px;min-height:52px;background:#fff}
 .num{flex:none;font:900 30px/.9 var(--display);font-stretch:62%;color:var(--tinta);padding-right:9px;border-right:2px solid var(--tinta)}
-.autor{font-weight:700;font-size:14.5px;line-height:1.15;overflow-wrap:anywhere}
+.turma{font-weight:700;font-size:14.5px;line-height:1.15;overflow-wrap:anywhere}
 .fig::before{content:"";position:absolute;z-index:2;right:-1px;bottom:-1px;width:0;height:0;border-radius:0 0 6px 0;background:linear-gradient(315deg,var(--slot) 48%,rgba(0,0,0,.4) 50%,#f7f7f2 53%);transition:width 160ms,height 160ms;pointer-events:none}
 .fig:hover::before,.fig:focus-visible::before{width:30px;height:30px}
 .fig:focus-visible{box-shadow:0 0 0 2px var(--tinta),0 0 0 9px var(--amarelo)}
@@ -192,6 +192,10 @@ dialog.tela::backdrop{background:rgba(4,28,17,.86)}
 .sinopse{margin:0;white-space:pre-line;font-size:16.5px;line-height:1.5;overflow-wrap:anywhere}
 .acoes{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
 .aviso{margin:10px 0 0;font-size:14px;color:var(--tinta-2)}
+.voto label{display:block;margin-bottom:6px;font-weight:700}
+.voto-linha{display:flex;flex-wrap:wrap;gap:12px}
+.voto input{flex:1 1 220px;min-width:0;height:48px;padding:0 12px;border:3px solid var(--tinta);border-radius:4px;background:#fff;font-size:16px}
+.voto :disabled{opacity:.6;cursor:default}
 
 /* ---------- até 1340px os três não cabem numa linha: busca + pacotinho em cima, abas roláveis embaixo ---------- */
 @media (max-width:1340px){
@@ -235,7 +239,7 @@ dialog.tela::backdrop{background:rgba(4,28,17,.86)}
   .pag-topo h2{font-size:11vw}
   .pag-desc{margin:12px 14px 0;font-size:16px}
   .grade{padding:16px 14px 38px;gap:20px 14px;grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}
-  .autor{font-size:13.5px}
+  .turma{font-size:13.5px}
   footer{grid-template-columns:1fr;padding:12px 16px 96px}
   .cole-aqui{padding:14px;gap:14px;align-items:flex-start}
   .cole-aqui .gde{font-size:64px}

@@ -1,147 +1,178 @@
-// Teste da camada de dados. Uso: node teste-dados.mjs [--ao-vivo] [--snapshot]
-// --snapshot copia a planilha de agora para SNAPSHOT_LINHAS/SNAPSHOT_GRUPOS de dados.js e depois testa
+// Teste da camada de dados e do apps-script.gs. Uso: node teste-dados.mjs [--ao-vivo] [--snapshot]
+// --snapshot copia a lista de agora (do App da Web em `api`) para SNAPSHOT em dados.js e depois testa
 // (as contagens fixas abaixo vão pedir atualização: confira os jogos novos antes de mudar).
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import vm from 'node:vm'
 
 const require = createRequire(import.meta.url)
 const arquivo = new URL('./dados.js', import.meta.url)
 const fetchReal = globalThis.fetch
-const ehGrupos = url => String(url).includes('count')
 
 if (process.argv.includes('--snapshot')) {
-  // Usa o próprio carregar() (com as checagens de cabeçalho) e guarda o que as duas consultas devolveram.
-  const visto = {}
+  const Dados = require('./dados.js')
+  assert.ok(Dados.api, 'preencha api em dados.js com a URL /exec do App da Web')
+  let visto
   globalThis.fetch = async (url, opcoes) => {
     const res = await fetchReal(url, opcoes)
-    visto[ehGrupos(url) ? 'grupos' : 'linhas'] = await res.clone().text()
+    visto = await res.clone().text()
     return res
   }
-  assert.equal((await require('./dados.js').carregar()).fonte, 'ao-vivo', 'a planilha não respondeu ou as colunas mudaram')
+  assert.equal((await Dados.carregar()).fonte, 'ao-vivo', 'o App da Web não respondeu com a lista')
   globalThis.fetch = fetchReal
   delete require.cache[require.resolve('./dados.js')]
-  // Função no replace: um "$&" dentro do CSV não vira padrão de substituição.
+  // Função no replace: um "$&" dentro do texto não vira padrão de substituição.
   writeFileSync(arquivo, readFileSync(arquivo, 'utf8')
-    .replace(/var SNAPSHOT_LINHAS = "[^\n]*"\n/, () => 'var SNAPSHOT_LINHAS = ' + JSON.stringify(visto.linhas) + '\n')
-    .replace(/var SNAPSHOT_GRUPOS = "[^\n]*"\n/, () => 'var SNAPSHOT_GRUPOS = ' + JSON.stringify(visto.grupos) + '\n'))
+    .replace(/var SNAPSHOT = [^\n]*\n/, () => 'var SNAPSHOT = ' + JSON.stringify(JSON.parse(visto)) + '\n'))
 }
 
 const fonte = readFileSync(arquivo, 'utf8')
 const Dados = require('./dados.js')
-const snap = nome => JSON.parse(new RegExp('var ' + nome + ' = ("[^\\n]*")\\n').exec(fonte)[1])
-const linhas = snap('SNAPSHOT_LINHAS'), grupos = snap('SNAPSHOT_GRUPOS')
-const jogos = Dados.processarCSV(linhas, grupos)
-const doAutor = nome => jogos.filter(j => j.autor === nome)
+const snapshot = JSON.parse(/var SNAPSHOT = (\[[^\n]*\])\n/.exec(fonte)[1])
+const jogos = Dados.processar(snapshot)
 
-// Snapshot: 47 respostas de 24 e-mails -> 25 alunos (um e-mail é de dois alunos), um jogo por aluno.
-assert.equal(jogos.length, 25)
+// Snapshot: 18 respostas de 17 e-mails -> 17 jogos, um por aluno, nas duas turmas.
+assert.equal(jogos.length, 17)
 assert.equal(new Set(jogos.map(j => j.chave)).size, jogos.length)
-assert.equal(new Set(jogos.map(j => j.autor.toLowerCase())).size, jogos.length)
+assert.deepEqual([...new Set(jogos.map(j => j.turma))].sort(), ['Turma 701', 'Turma 702'])
+assert.ok(jogos.every(j => j.id && j.titulo), 'todo jogo do snapshot tem link e título')
+// Link sem https e com /editor ainda vira o projeto certo.
+assert.equal(jogos.find(j => j.titulo === 'Cadeia Alimentar').url, 'https://scratch.mit.edu/projects/1447105433/')
 
-// Quem respondeu mais de uma vez aparece só com a resposta mais recente, mesmo em outro projeto.
-assert.deepEqual(doAutor('Endril Luiz Ronchi').map(j => j.id), ['1385870707']) // reenviou só "endril"
-assert.deepEqual(doAutor('Pedro').map(j => j.titulo), ['Esse e o real'])
-assert.deepEqual(doAutor('Luan').map(j => j.id), ['1395974905'])
-assert.deepEqual(doAutor('Marlon Palhano Gonçalves').map(j => j.id), ['1369393684'])
-assert.equal(doAutor('Ezequiel').length, 1)
-assert.ok(!jogos.some(j => ['1374808095', '1367858378', '1381073058', '1393323552'].includes(j.id)))
-
-// Conta compartilhada e xarás em e-mails diferentes continuam separados.
-for (const nome of ['Matorhas Matheus Girardi', 'Evelyn Fernanda S. Andrade', 'Evelyn de Oliveira Folmann', 'Davi Eliezer', 'Davi Pitt'])
-  assert.equal(doAutor(nome).length, 1, nome)
-
-// Link inválido: continua na lista, sem id/url/embed, e substitui a resposta antiga do aluno.
-const naruto = jogos.find(j => j.titulo === 'NARUTO')
-assert.equal(naruto.autor, 'YGOR')
-assert.deepEqual([naruto.id, naruto.url, naruto.embed], [null, null, null])
-assert.ok(!jogos.some(j => j.titulo === 'Luta'))
-
-// Title Case só quando tudo minúsculo.
-assert.ok(jogos.some(j => j.autor === 'Eric de Souza de Chaves'))
-for (const t of ['Roubaram a Minha Pizza', 'Street Fighter', 'Escolha seu estilo', 'O Combate Entre Cabos'])
-  assert.ok(jogos.some(j => j.titulo === t), t)
-
-// Reenvio pelo mesmo projeto: fica a última (sinopse do naruto).
-const vale = jogos.find(j => j.id === '1388338161')
-assert.match(vale.sinopse, /naruto/)
-assert.equal(vale.url, 'https://scratch.mit.edu/projects/1388338161/')
-assert.equal(vale.embed, 'https://scratch.mit.edu/projects/1388338161/embed')
-
-// Sinopse: trim e no máximo uma linha em branco seguida.
-for (const j of jogos) {
-  assert.equal(j.sinopse, j.sinopse.trim())
-  assert.ok(!/\n{3}/.test(j.sinopse), j.titulo)
-}
-
-// Mini-CSV: vírgula, quebra de linha (\n e \r\n), "" dentro de campo; gênero vazio; linha vazia ignorada.
-const mini = Dados.processarCSV(
-  'Carimbo,Autor,Titulo,Sinopse,Genero,Link\r\n' +
-  '01/10/2026 10:00:00,"ana  maria","o jogo, parte 2","linha 1\r\nlinha 2\r\n\r\n\r\n\r\nfim ""top""",,https://scratch.mit.edu/projects/42/editor\r\n' +
-  '01/10/2026 10:00:01,,,sem nome,Ação,\r\n' +
-  '01/10/2026 10:00:02,Bia,Bia,"a\nb",Ação,https://scratch.mit.edu/projects/7'
-)
-assert.deepEqual(mini.map(j => [j.autor, j.titulo, j.sinopse, j.genero, j.chave]), [
-  ['Ana Maria', 'O Jogo, Parte 2', 'linha 1\nlinha 2\n\nfim "top"', 'Outros', '42'],
-  ['Bia', 'Bia', 'a\nb', 'Ação', '7'],
-])
-
-// Agrupamento: e-mail 1 tem Ana (2 envios) e Bia (conta compartilhada); e-mail 2 tem o Caio.
-const mLinhas = 'C,A,T,S,G,L\n' +
-  '01/10/2026 10:00:00,Ana Souza,velho,,Ação,https://scratch.mit.edu/projects/1\n' +
-  '01/10/2026 11:00:00,bia,da bia,,Ação,https://scratch.mit.edu/projects/3\n' +
-  '02/10/2026 10:00:00,ana,novo,,Ação,https://scratch.mit.edu/projects/2\n' +
-  '01/10/2026 09:00:00,Caio,do caio,,Ação,https://scratch.mit.edu/projects/4\n'
-const mGrupos = c => 'count,min,max\n' + c
-const agrupado = Dados.processarCSV(mLinhas, mGrupos('3,2026-10-01 10:0:0.2,2026-10-02 10:0:0.4\n1,2026-10-01 9:0:0.1,2026-10-01 9:0:0.1\n'))
-assert.deepEqual(agrupado.map(j => [j.autor, j.titulo, j.id]), [['Caio', 'Do Caio', '4'], ['Bia', 'Da Bia', '3'], ['Ana Souza', 'Novo', '2']])
-// Consultas que não batem (alguém respondeu entre uma e outra) lançam erro em vez de esconder alguém.
-assert.throws(() => Dados.processarCSV(mLinhas, mGrupos('2,2026-10-01 10:0:0,2026-10-02 10:0:0\n2,2026-10-01 9:0:0,2026-10-01 9:0:0\n')))
-assert.throws(() => Dados.processarCSV(mLinhas, mGrupos('3,2026-10-01 10:0:0,2026-10-02 10:0:0\n')))
-
-// Nenhum e-mail vaza.
+// Nenhum e-mail vaza, e o nome de quem fez nem chega ao site.
+assert.ok(!JSON.stringify(snapshot).includes('@'))
+assert.ok(snapshot.every(r => !('autor' in r)))
 for (const j of jogos) for (const v of Object.values(j)) assert.ok(!String(v).includes('@'), v)
-assert.ok(!linhas.includes('@') && !grupos.includes('@'))
+
+// Normalização: Title Case só quando tudo minúsculo, sinopse aparada, "7º ano 01" vira "Turma 701".
+const mini = Dados.processar([
+  { enviado: 2, titulo: 'o jogo,  parte 2', turma: '', sinopse: 'linha 1\r\nlinha 2\r\n\r\n\r\n\r\nfim "top"  ', link: 'https://scratch.mit.edu/projects/42/editor' },
+  { enviado: 1, titulo: '', turma: '7º ano 01', sinopse: 'sem título nem link', link: '' },
+  { enviado: 3, titulo: 'Bia', turma: '7º ano 01', link: 'https://scratch.mit.edu/projects/7' },
+  // Mesmo projeto mandado por outro e-mail depois: fica o mais recente.
+  { enviado: 4, titulo: 'Bia 2', turma: '7º ano 01', link: 'scratch.mit.edu/projects/7/fullscreen/' },
+  { enviado: 5, titulo: 'sem link', turma: ' 7º  ano 02 ', link: 'jogo naruto' },
+  { enviado: 6, titulo: '', turma: '8º ano', link: 'https://scratch.mit.edu/projects/8' },
+])
+assert.deepEqual(mini.map(j => [j.titulo, j.turma, j.chave]), [
+  ['O Jogo, Parte 2', 'Sem turma', '42'],
+  ['Bia 2', 'Turma 701', '7'],
+  ['Sem Link', 'Turma 702', 'sem-id-turma-702-sem-link'],
+  ['', '8º ano', '8'],
+])
+assert.equal(mini[0].sinopse, 'linha 1\nlinha 2\n\nfim "top"')
+assert.deepEqual([mini[2].id, mini[2].url, mini[2].embed], [null, null, null])
 
 // Links maliciosos nunca geram URL fora do Scratch.
-const maliciosos = ['javascript:alert(1)', 'https://evil.com/?x=scratch.mit.edu/projects/123',
-  'scratch.mit.edu/projects/1"><script>', 'data:text/html,scratch.mit.edu/projects/9', '']
 const urlOk = /^https:\/\/scratch\.mit\.edu\/projects\/\d+\/$/
-for (const link of maliciosos) {
-  const [j] = Dados.processarCSV('h\n01/10/2026 10:00:00,fulano,jogo,,,"' + link.replace(/"/g, '""') + '"')
+for (const link of ['javascript:alert(1)', 'https://evil.com/?x=scratch.mit.edu/projects/123',
+  'scratch.mit.edu/projects/1"><script>', 'data:text/html,scratch.mit.edu/projects/9', '']) {
+  const [j] = Dados.processar([{ titulo: 'jogo', link }])
   assert.ok(j.url === null || urlOk.test(j.url), link)
   assert.ok(j.embed === null || j.embed === j.url + 'embed', link)
 }
 
-// Fallback: qualquer falha da busca ao vivo cai no snapshot, sem rejeitar.
-const csv = conteudo => Promise.resolve(new Response(conteudo, { headers: { 'content-type': 'text/csv; charset=utf-8' } }))
-const planilha = (l, g) => url => csv(ehGrupos(url) ? g : l)
-globalThis.fetch = planilha(linhas, grupos)
-assert.equal((await Dados.carregar()).fonte, 'ao-vivo')
-const respostas = [
+// Carregar: sem api usa a cópia salva; com api, qualquer falha também cai na cópia, sem rejeitar.
+const resposta = (corpo, tipo = 'application/json') => () => Promise.resolve(new Response(corpo, { headers: { 'content-type': tipo } }))
+globalThis.fetch = () => assert.fail('sem api não busca nada')
+assert.equal((await Dados.carregar()).fonte, 'snapshot')
+Dados.api = 'https://script.google.com/macros/s/teste/exec'
+globalThis.fetch = resposta(JSON.stringify(snapshot.slice(0, 3)))
+assert.deepEqual(await Dados.carregar().then(r => [r.fonte, r.jogos.length]), ['ao-vivo', 3])
+for (const falha of [
   () => Promise.reject(new TypeError('rede')),
-  () => Promise.resolve(new Response('erro', { status: 500, headers: { 'content-type': 'text/csv' } })),
-  () => Promise.resolve(new Response('<!DOCTYPE html><title>Login</title>', { headers: { 'content-type': 'text/html' } })),
-  planilha('"Carimbo de data/hora","Nome do Aluno:"\n', '"count x"\n'),
-  // Coluna inserida antes do e-mail: C passa a ser o e-mail, e não pode ir para a página.
-  planilha('"Carimbo de data/hora","Endereço de e-mail","Nome do Aluno:"\n01/10/2026 10:00:00,ana.souza@escola.br,Ana', grupos),
-  // Um envio novo entre as duas consultas: as contagens não batem.
-  planilha(linhas, grupos.replace(/\n"1",/, '\n"2",')),
-]
-for (const resposta of respostas) {
-  globalThis.fetch = resposta
+  resposta('<!DOCTYPE html><title>Erro</title>', 'text/html'), // erro do Apps Script
+  resposta('[]'),
+  resposta('{"erro":"x"}'),
+]) {
+  globalThis.fetch = falha
   const r = await Dados.carregar()
-  assert.equal(r.fonte, 'snapshot')
-  assert.equal(r.jogos.length, jogos.length)
+  assert.deepEqual([r.fonte, r.jogos.length], ['snapshot', jogos.length])
+}
+
+// Votar: devolve o que o Apps Script disse; qualquer outra coisa vira "rede". O corpo vai em texto puro.
+globalThis.fetch = (url, o) => {
+  assert.equal(typeof o.body, 'string')
+  assert.deepEqual(JSON.parse(o.body), { email: 'a@b', jogo: '7' })
+  return resposta('{"ok":true}')()
+}
+assert.deepEqual(await Dados.votar('a@b', '7'), { ok: true })
+for (const [falha, esperado] of [
+  [resposta('{"erro":"repetido"}'), 'repetido'],
+  [resposta('<html>'), 'rede'],
+  [resposta('{}'), 'rede'],
+  [() => Promise.reject(new TypeError('rede')), 'rede'],
+]) {
+  globalThis.fetch = falha
+  assert.equal((await Dados.votar('a@b', '7')).erro, esperado)
 }
 globalThis.fetch = fetchReal
+Dados.api = ''
+
+// apps-script.gs com uma planilha de mentira: respostas do formulário + aba Votos criada no primeiro voto.
+const respostas = [
+  ['Carimbo de data/hora', 'Endereço de e-mail', 'Escolha sua turma:', 'Título de Jogo:', 'Link do Jogo (da opção compartilhar):', 'Descrição do Jogo:'],
+  [new Date(2026, 11, 9, 14), 'ana_l_souza12@estudante.sesisenai.org.br', '7º ano 01', 'velho', 'https://scratch.mit.edu/projects/1', 'x'],
+  [new Date(2026, 11, 9, 13), 'bia.costa@estudante.sesisenai.org.br', '7º ano 02', '=1+1', 'https://scratch.mit.edu/projects/2', 'y'],
+  [new Date(2026, 11, 10, 9), 'ANA_L_SOUZA12@estudante.sesisenai.org.br', '7º ano 01', 'novo', 'https://scratch.mit.edu/projects/3', 'z'],
+]
+function aba(valores, form) {
+  return {
+    valores,
+    getFormUrl: () => form ? 'https://docs.google.com/forms/x' : null,
+    getDataRange: () => ({ getValues: () => valores }),
+    appendRow: linha => valores.push(linha),
+    getRange: () => ({
+      createTextFinder: t => ({ matchEntireCell: () => ({ findNext: () => valores.some(l => String(l[1]).toLowerCase() === t) || null }) }),
+      setFormula: f => { valores.formula = f },
+    }),
+  }
+}
+const abas = { Respostas: aba(respostas, true) }
+const travas = []
+const planilha = {
+  getSheets: () => Object.values(abas),
+  getSheetByName: nome => abas[nome] || null,
+  getNumSheets: () => Object.keys(abas).length,
+  insertSheet: nome => (abas[nome] = aba([])),
+}
+const gs = vm.createContext({
+  SpreadsheetApp: { getActiveSpreadsheet: () => planilha },
+  LockService: { getScriptLock: () => ({ waitLock: () => travas.push('+'), releaseLock: () => travas.push('-') }) },
+  ContentService: { MimeType: { JSON: 'json' }, createTextOutput: texto => ({ setMimeType: () => JSON.parse(texto) }) },
+})
+vm.runInContext(readFileSync(new URL('./apps-script.gs', import.meta.url), 'utf8'), gs)
+
+const lista = gs.doGet()
+assert.deepEqual(lista.map(j => [j.titulo, j.turma]), [['novo', '7º ano 01'], ['=1+1', '7º ano 02']])
+assert.ok(!JSON.stringify(lista).includes('@') && lista.every(j => !('autor' in j)))
+assert.equal(Dados.processar(lista).length, 2) // o que o script manda o site entende
+
+const voto = (email, jogo) => gs.doPost({ postData: { contents: JSON.stringify({ email, jogo }) } })
+assert.deepEqual(voto('ana@gmail.com', '3'), { erro: 'email' })
+assert.deepEqual(voto('x@estudante.sesisenai.org.br.evil.com', '3'), { erro: 'email' })
+assert.deepEqual(voto('=cmd@estudante.sesisenai.org.br', '3'), { erro: 'email' })
+assert.deepEqual(voto('cara@estudante.sesisenai.org.br', '1'), { erro: 'jogo' }) // resposta antiga substituída
+assert.deepEqual(voto(' Cara@Estudante.SesiSenai.org.br ', '3'), { ok: true })
+assert.deepEqual(voto('cara@estudante.sesisenai.org.br', '2'), { erro: 'repetido' })
+assert.deepEqual(voto('duda@estudante.sesisenai.org.br', 2), { ok: true })
+const votos = abas.Votos.valores
+assert.deepEqual(JSON.parse(JSON.stringify(votos.map(l => l.slice(1)))), [ // arrays de dentro do vm: compara pelo conteúdo
+  ['E-mail', 'Jogo (id do Scratch)', 'Título', 'Turma'],
+  ['cara@estudante.sesisenai.org.br', '3', "'novo", '7º ano 01'],
+  ['duda@estudante.sesisenai.org.br', '2', "'=1+1", '7º ano 02'],
+])
+assert.match(abas.Resultado.valores.formula, /^=QUERY\(Votos!/)
+assert.equal(travas.join(''), '+-+-+-') // toda trava pega foi solta, inclusive no voto repetido
 
 if (process.argv.includes('--ao-vivo')) {
+  Dados.api = /api: '([^']*)'/.exec(fonte)[1]
   const r = await Dados.carregar()
   assert.equal(r.fonte, 'ao-vivo')
-  assert.ok(r.jogos.length >= 25, 'vieram ' + r.jogos.length)
+  assert.ok(r.jogos.length >= 17, 'vieram ' + r.jogos.length)
   for (const j of r.jogos) for (const v of Object.values(j)) assert.ok(!String(v).includes('@'), v)
   console.log('ao vivo: ' + r.jogos.length + ' jogos')
 }
 
-console.log('ok: ' + jogos.length + ' jogos no snapshot')
+console.log('ok: ' + jogos.length + ' jogos no snapshot, apps-script.gs ok')

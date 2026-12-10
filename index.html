@@ -20,14 +20,13 @@
       <p class="etiquetas"><span class="etq">Coleção 2026</span><span class="mao">turma do 7º ano, SESI/SENAI</span></p>
       <h1><span class="h1a">Álbum</span><span class="h1b">de jogos</span></h1>
       <div class="fig-capa foil" aria-hidden="true"><b>7º</b><span>ano 2026</span></div>
-      <p class="lead">Cada figurinha aqui é um jogo de verdade, programado no Scratch por alguém da turma. <b>Clica numa e joga aqui mesmo.</b></p>
+      <p class="lead">Cada figurinha aqui é um jogo de verdade, programado no Scratch por alguém da turma. <b>Clica numa, joga aqui mesmo e vota na sua favorita.</b></p>
     </div>
     <aside class="conferencia" aria-labelledby="conf-t">
       <h2 id="conf-t">Conferência do álbum</h2>
       <dl>
         <dt>Jogos</dt><dd id="c-jogos">–</dd>
-        <dt>Craques</dt><dd id="c-craques">–</dd>
-        <dt>Seções</dt><dd id="c-secoes">–</dd>
+        <dt>Turmas</dt><dd id="c-secoes">–</dd>
         <dt>Jogadas</dt><dd id="c-coladas">0</dd>
       </dl>
       <p class="nota mao" id="c-nota" hidden></p>
@@ -37,11 +36,11 @@
 
 <div class="controles" id="controles" hidden>
   <label class="busca">
-    <span class="sr">Procurar jogo, craque ou tema</span>
+    <span class="sr">Procurar jogo ou turma</span>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
-    <input id="busca" type="search" placeholder="Procurar jogo, craque ou tema" autocomplete="off" spellcheck="false">
+    <input id="busca" type="search" placeholder="Procurar jogo ou turma" autocomplete="off" spellcheck="false">
   </label>
-  <div class="abas" id="abas" role="group" aria-label="Seções do álbum"></div>
+  <div class="abas" id="abas" role="group" aria-label="Turmas do álbum"></div>
   <button class="pacotinho" id="pacotinho" type="button">
     <svg viewBox="0 0 30 34" aria-hidden="true"><path d="M3 6.5 6 3l3 3.5L12 3l3 3.5L18 3l3 3.5L24 3l3 3.5V31H3z" fill="#fff" stroke="#151515" stroke-width="2.4" stroke-linejoin="round"/><path d="M3 11h24" stroke="#151515" stroke-width="2"/><text x="15" y="27" text-anchor="middle" font-family="Archivo, Arial" font-weight="900" font-size="15" fill="#E8352A">?</text></svg>
     <span>Abrir pacotinho<small>sorteia um jogo pra você</small></span>
@@ -82,10 +81,19 @@
     <div class="verso">
       <div class="fig-grande">
         <div class="fg-arte"><h2 id="t-titulo"></h2></div>
-        <p class="fg-faixa"><span class="n" id="t-num"></span><span class="craque"><span class="mao">feito por</span><b id="t-autor"></b></span></p>
+        <p class="fg-faixa"><span class="n" id="t-num"></span><span class="craque"><span class="mao">da</span><b id="t-turma"></b></span></p>
       </div>
       <div class="acoes" id="t-acoes"></div>
       <p class="aviso" id="t-aviso">Apareceu erro ou a tela ficou cinza? O projeto talvez ainda não esteja compartilhado no Scratch.</p>
+      <form class="voto" id="t-voto" hidden>
+        <h3>Gostou? Vota nele</h3>
+        <label for="v-email">Seu e-mail do SENAI</label>
+        <div class="voto-linha">
+          <input id="v-email" type="email" required autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="nome_sobrenome@estudante.sesisenai.org.br" aria-describedby="v-msg">
+          <button class="btn" type="submit">Votar neste jogo</button>
+        </div>
+        <p class="aviso" id="v-msg" role="status"></p>
+      </form>
       <h3>Nas palavras de quem fez</h3>
       <p class="sinopse" id="t-sinopse"></p>
     </div>

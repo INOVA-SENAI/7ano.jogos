@@ -12,20 +12,15 @@ const ICONES = {
   flecha: '<svg viewBox="0 0 40 30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 24c10 2 22-4 31-17"/><path d="M25 6l8 1-1 8"/></svg>'
 };
 
-// Cores de tinta por seção. a = fundo, b = padrão, l = letra.
+// Cores de tinta por turma (chave = nome sem acento e em minúsculas). a = fundo, b = padrão, l = letra.
 // Sobre amarelo, a letra tem que ser bem mais escura que o fundo: vermelho ou azul, nunca laranja.
-const GENEROS = {
-  acao:     { cor:"#E8352A", ct:"#fff",    icone:"raio",     desc:"Aqui quem piscar perde.",
-              pal:[{a:"#E8352A",b:"#CC2A20",l:"#FFD60A"},{a:"#FF48B0",b:"#EE3A9E",l:"#fff"},{a:"#1E1E1E",b:"#303030",l:"#FF5A4E"}] },
-  aventura: { cor:"#FF8A00", ct:"#151515", icone:"montanha", desc:"Tem mapa pra explorar e segredo escondido no caminho.",
-              pal:[{a:"#FF8A00",b:"#F07A00",l:"#fff"},{a:"#FFD60A",b:"#F2C700",l:"#E8352A"},{a:"#11A3A0",b:"#0D918E",l:"#FFD60A"}] },
-  esportes: { cor:"#0078BF", ct:"#fff",    icone:"bola",     desc:"Chama alguém do lado e vê quem ganha.",
-              pal:[{a:"#0078BF",b:"#0069A8",l:"#fff"},{a:"#00A651",b:"#009447",l:"#FFD60A"},{a:"#FFD60A",b:"#F2C700",l:"#0078BF"}] },
-  terror:   { cor:"#1E1E1E", ct:"#fff",    icone:"caveira",  desc:"Parece tudo normal. Olha de novo.",
-              pal:[{a:"#1E1E1E",b:"#2C2C2C",l:"#E8352A"},{a:"#3B1F4A",b:"#2E173A",l:"#FFD60A"},{a:"#E8352A",b:"#CC2A20",l:"#151515"}] }
+const TURMAS = {
+  "turma 701": { cor:"#E8352A", ct:"#fff", icone:"raio",
+                 pal:[{a:"#E8352A",b:"#CC2A20",l:"#FFD60A"},{a:"#FF48B0",b:"#EE3A9E",l:"#fff"},{a:"#1E1E1E",b:"#303030",l:"#FF5A4E"}] },
+  "turma 702": { cor:"#0078BF", ct:"#fff", icone:"estrela",
+                 pal:[{a:"#0078BF",b:"#0069A8",l:"#fff"},{a:"#00A651",b:"#009447",l:"#FFD60A"},{a:"#FFD60A",b:"#F2C700",l:"#0078BF"}] }
 };
-const ORDEM = ["acao", "aventura", "esportes", "terror"];
-// Gênero que ainda não está acima: tintas longe do verde da capa, senão a seção some.
+// Turma que ainda não está acima: tintas longe do verde da capa, senão a seção some.
 const EXTRAS = [["#B3261E","#9C2019"],["#D6336C","#C22A5F"],["#8C5A2B","#7B4E25"],["#1E1E1E","#303030"]];
 
 const PADROES = [
@@ -78,7 +73,7 @@ function contarColadas() {
   nota.textContent = !n ? "joga e cola!" : falta ? (falta === 1 ? "falta 1!" : "faltam " + falta + "!") : "completo!";
   nota.insertAdjacentHTML("beforeend", ICONES.flecha); // o CSS esconde a seta nas telas estreitas
 }
-const rotulo = j => `Nº ${dois(j.n)}: ${j.titulo}, feito por ${j.autor}` + (!j.id ? ". Link pendente" : coladas.has(j.chave) ? ". Colada" : "");
+const rotulo = j => `Nº ${dois(j.n)}: ${j.titulo}, ${j.turma}` + (!j.id ? ". Link pendente" : coladas.has(j.chave) ? ". Colada" : "");
 
 /* ---------- desenho ---------- */
 function linhasDoPoster(t) {
@@ -93,9 +88,9 @@ function linhasDoPoster(t) {
 }
 
 function configSecao(k) {
-  if (GENEROS[k]) return GENEROS[k];
-  const [c, d] = EXTRAS[hash(k) % EXTRAS.length]; // gênero novo na planilha: cor estável pelo nome
-  return { cor: c, ct: "#fff", icone: "estrela", desc: null,
+  if (TURMAS[k]) return TURMAS[k];
+  const [c, d] = EXTRAS[hash(k) % EXTRAS.length]; // turma nova no formulário: cor estável pelo nome
+  return { cor: c, ct: "#fff", icone: "montanha",
            pal: [{a:c,b:d,l:"#fff"},{a:"#FFD60A",b:"#F2C700",l:"#E8352A"},{a:"#1E1E1E",b:"#303030",l:"#FFD60A"}] };
 }
 
@@ -113,7 +108,7 @@ function figurinha(j) {
   li.append(b);
 
   if (!j.id) { // sem link: o espaço fica à espera, mas o trabalho aparece
-    b.append(el("span", "gde", dois(j.n)), el("span", "cole", "cole aqui"), el("span", "t", j.titulo), el("span", "a", j.autor), el("span", "carimbo", "link pendente"));
+    b.append(el("span", "gde", dois(j.n)), el("span", "cole", "cole aqui"), el("span", "t", j.titulo), el("span", "a", j.turma), el("span", "carimbo", "link pendente"));
     return li;
   }
   const cfg = j.secao.cfg;
@@ -136,28 +131,27 @@ function figurinha(j) {
   esc.append(icone(cfg.icone));
   arte.append(poster, esc);
   const faixa = el("span", "faixa");
-  faixa.append(el("span", "num", dois(j.n)), el("span", "autor", j.autor));
+  faixa.append(el("span", "num", dois(j.n)), el("span", "turma", j.turma));
   b.append(arte, faixa);
   return li;
 }
 
 function render() {
-  // Agrupa por gênero sem acento/caixa ("Ação" = "acao"); conhecidos na ORDEM, os novos depois.
+  // Uma seção por turma, sem acento/caixa, em ordem de nome.
   const grupos = new Map();
   for (const j of JOGOS) {
-    const k = semAcento(j.genero);
-    if (!grupos.has(k)) grupos.set(k, { k, nome: j.genero, jogos: [] });
+    const k = semAcento(j.turma);
+    if (!grupos.has(k)) grupos.set(k, { k, nome: j.turma, jogos: [] });
     grupos.get(k).jogos.push(j);
   }
-  const pos = k => { const i = ORDEM.indexOf(k); return i < 0 ? 99 : i; };
-  SECOES = [...grupos.values()].sort((a, b) => pos(a.k) - pos(b.k) || a.k.localeCompare(b.k));
+  SECOES = [...grupos.values()].sort((a, b) => a.k.localeCompare(b.k));
 
   let n = 0;
   const main = $("album");
   main.replaceChildren();
   SECOES.forEach((s, i) => {
     s.cfg = configSecao(s.k);
-    for (const j of s.jogos) { j.n = ++n; j.secao = s; j.busca = semAcento([j.titulo, j.autor, s.nome, j.sinopse || ""].join(" ")); }
+    for (const j of s.jogos) { j.n = ++n; j.secao = s; j.busca = semAcento([j.titulo, s.nome, j.sinopse || ""].join(" ")); }
     const sec = el("section", "pagina");
     sec.style.setProperty("--cor", s.cfg.cor);
     sec.style.setProperty("--ct", s.cfg.ct);
@@ -167,7 +161,7 @@ function render() {
     sec.setAttribute("aria-labelledby", h2.id);
     const primeiro = s.jogos[0].n, ultimo = s.jogos[s.jogos.length - 1].n;
     topo.append(h2, el("p", "faixa-num", primeiro === ultimo ? "Figurinha " + dois(primeiro) : "Figurinhas " + dois(primeiro) + " a " + dois(ultimo)));
-    const desc = el("p", "pag-desc", s.cfg.desc || ("Os jogos que a turma marcou como " + s.nome + "."));
+    const desc = el("p", "pag-desc", "Os jogos que a " + s.nome.toLowerCase() + " programou.");
     const grade = el("ul", "grade");
     const escudo = el("li", "slot");
     escudo.dataset.n = "";
@@ -217,7 +211,6 @@ function render() {
 
   // conferência
   $("c-jogos").textContent = JOGOS.length;
-  $("c-craques").textContent = new Set(JOGOS.map(j => semAcento(j.autor))).size;
   $("c-secoes").textContent = SECOES.length;
   contarColadas();
   $("c-nota").hidden = false;
@@ -275,7 +268,7 @@ function abrir(j) {
   titulo.textContent = j.titulo;
   titulo.parentElement.style.background = j.fundo || ""; // link pendente: fica o listrado padrão do CSS
   titulo.style.color = j.letra || "";
-  $("t-autor").textContent = j.autor;
+  $("t-turma").textContent = j.turma;
   $("t-sinopse").textContent = j.sinopse || "Quem fez ainda não escreveu sobre o jogo.";
   const palco = $("t-palco"), acoes = $("t-acoes");
   palco.replaceChildren();
@@ -283,7 +276,7 @@ function abrir(j) {
   if (j.id) {
     const f = el("iframe");
     f.src = j.embed;
-    f.title = "Jogo " + j.titulo + ", de " + j.autor;
+    f.title = "Jogo " + j.titulo;
     f.allow = "autoplay; fullscreen";
     palco.append(f);
     const a = el("a", "btn");
@@ -298,6 +291,9 @@ function abrir(j) {
     palco.append(v);
   }
   $("t-aviso").hidden = !j.id;
+  $("t-voto").reset();
+  $("t-voto").hidden = !j.id || !Dados.api; // link pendente não recebe voto; sem api, a votação não abriu
+  travarVoto(false, MSG_VOTO.convite);
   const alvo = "#jogo=" + j.chave;
   if (location.hash !== alvo) {
     if (voltando) history.replaceState(null, "", alvo); // o pushState fica para quando o back() terminar
@@ -344,6 +340,31 @@ function aoVoltar() {
   if (aberto) history.pushState({ album: 1 }, "", "#jogo=" + aberto.chave);
 }
 
+/* ---------- voto ---------- */
+// Quem garante um voto por e-mail é o apps-script.gs; aqui é só o formulário.
+const MSG_VOTO = {
+  convite: "Um voto por e-mail, no jogo que você mais gostou. Depois não dá para trocar.",
+  ok: "Voto registrado! Valeu.",
+  email: "Use seu e-mail do SENAI, o que termina em @estudante.sesisenai.org.br.",
+  repetido: "Esse e-mail já votou. É um voto por pessoa.",
+  jogo: "Esse jogo não está recebendo votos.",
+  rede: "Não deu para registrar o voto agora. Tenta de novo."
+};
+function travarVoto(sim, msg) {
+  for (const c of $("t-voto").elements) c.disabled = sim;
+  $("v-msg").textContent = msg;
+}
+async function votar(e) {
+  e.preventDefault();
+  const j = aberto, email = $("v-email").value.trim().toLowerCase();
+  if (!/@estudante\.sesisenai\.org\.br$/.test(email)) { travarVoto(false, MSG_VOTO.email); return $("v-email").focus(); }
+  travarVoto(true, "Enviando o voto…");
+  const r = await Dados.votar(email, j.chave);
+  if (aberto !== j) return; // trocou de jogo no meio do envio: a tela nova já começou do zero
+  travarVoto(!!r.ok, MSG_VOTO[r.ok ? "ok" : r.erro] || MSG_VOTO.rede);
+  if (!r.ok) $("v-email").focus();
+}
+
 /* ---------- pacotinho ---------- */
 // A roleta passa no próprio botão, que é para onde o aluno está olhando (as figurinhas podem estar fora da tela).
 const pac = $("pacotinho").querySelector("small"), pacTexto = pac?.textContent;
@@ -363,7 +384,7 @@ function sortear() {
     if (++passos > 7) {
       clearInterval(pisca);
       escolhido.li.classList.add("sorteio");
-      if (pac) pac.textContent = escolhido.titulo + " de " + escolhido.autor.split(" ")[0];
+      if (pac) pac.textContent = escolhido.titulo;
       setTimeout(() => {
         escolhido.li.classList.remove("sorteio");
         sorteando = false;
@@ -383,14 +404,44 @@ $("t-fechar").addEventListener("click", () => $("tela-jogo").close());
 $("tela-jogo").addEventListener("close", aoFechar);
 $("busca").addEventListener("input", e => { estado.q = e.target.value; aplicar(); });
 $("pacotinho").addEventListener("click", sortear);
+$("t-voto").addEventListener("submit", votar);
 addEventListener("popstate", aoVoltar); // dispara antes do hashchange
 addEventListener("hashchange", pelaHash);
 
-Dados.carregar().then(({ jogos, fonte }) => {
-  JOGOS = jogos.map(j => ({ ...j, titulo: j.titulo || "Jogo sem nome", autor: j.autor || "Sem nome" }));
+// Desenha a lista se ela mudou e devolve os jogos que não estavam antes. O foco do teclado fica onde estava.
+let assinatura = "";
+function usar(jogos) {
+  const sig = JSON.stringify(jogos);
+  if (sig === assinatura) return [];
+  assinatura = sig;
+  const antes = new Set(JOGOS.map(j => j.chave)), a = document.activeElement, foco = a?.dataset.jogo ?? a?.dataset.k;
+  JOGOS = jogos.map(j => ({ ...j, titulo: j.titulo || "Jogo sem nome" }));
   render();
-  $("fonte").textContent = fonte === "ao-vivo"
-    ? "Lista ao vivo, direto da planilha da turma."
-    : "A planilha não respondeu agora; o álbum está mostrando a cópia salva da lista.";
+  if (foco) document.querySelector(`[data-jogo="${CSS.escape(foco)}"],[data-k="${CSS.escape(foco)}"]`)?.focus();
+  return antes.size ? JOGOS.filter(j => !antes.has(j.chave)) : [];
+}
+const mostrarFonte = fonte => { $("fonte").textContent = fonte === "ao-vivo"
+  ? "Lista ao vivo, direto da planilha da turma: jogo novo no formulário aparece sozinho."
+  : "A planilha não respondeu agora; o álbum está mostrando a cópia salva da lista."; };
+
+// Jogo novo no formulário entra sem recarregar. Não redesenha no meio de uma partida ou de um sorteio.
+function atualizar() {
+  const ocupado = () => document.hidden || sorteando || $("tela-jogo").open;
+  if (ocupado()) return;
+  Dados.carregar().then(({ jogos, fonte }) => {
+    if (fonte !== "ao-vivo" || ocupado()) return; // falha passageira: fica a lista que já está na tela
+    const novos = usar(jogos);
+    mostrarFonte(fonte);
+    if (!novos.length) return;
+    clearTimeout(tStatus);
+    $("status").textContent = novos.length === 1 ? `Jogo novo no álbum: ${novos[0].titulo}.` : `${novos.length} jogos novos no álbum.`;
+  });
+}
+
+Dados.carregar().then(({ jogos, fonte }) => {
+  usar(jogos);
+  mostrarFonte(fonte);
   pelaHash();
+  // ponytail: cada visitante consulta a cada 30 s; com muita gente ao mesmo tempo, pôr CacheService no doGet.
+  if (Dados.api) setInterval(atualizar, 30000);
 });
