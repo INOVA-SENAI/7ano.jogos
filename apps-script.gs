@@ -4,6 +4,8 @@
 // Os e-mails só ficam aqui e na aba Votos: o site recebe só turma, título, descrição e link.
 const EMAIL_OK = /^[a-z0-9][a-z0-9._-]*@estudante\.sesisenai\.org\.br$/
 const SCRATCH = /scratch\.mit\.edu\/projects\/(\d+)/
+// A planilha de respostas, pelo id: funciona colado pelo menu Extensões ou num projeto avulso em script.google.com.
+const PLANILHA = '1Nke-rjlnESKqRq_0IF_U92LZ5gjVVJtPhBPpw4r963Y'
 
 function doGet() {
   return json_(jogos_())
@@ -32,7 +34,7 @@ function doPost(e) {
 
 // Uma resposta por e-mail (a mais recente), já sem o e-mail. As colunas são achadas pelo cabeçalho.
 function jogos_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet()
+  const ss = SpreadsheetApp.openById(PLANILHA)
   const aba = ss.getSheets().find(s => s.getFormUrl()) || ss.getSheets()[0]
   const [cab, ...linhas] = aba.getDataRange().getValues()
   const [C, E, T, J, L, D] = [/carimbo/i, /e-?mail/i, /turma/i, /t[ií]tulo/i, /link/i, /descri/i].map(re => {
@@ -51,7 +53,7 @@ function jogos_() {
 
 // Cria as abas Votos e Resultado no primeiro voto.
 function abaVotos_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet()
+  const ss = SpreadsheetApp.openById(PLANILHA)
   let votos = ss.getSheetByName('Votos')
   if (votos) return votos
   votos = ss.insertSheet('Votos', ss.getNumSheets())

@@ -75,6 +75,7 @@ for (const link of ['javascript:alert(1)', 'https://evil.com/?x=scratch.mit.edu/
 
 // Carregar: sem api usa a cópia salva; com api, qualquer falha também cai na cópia, sem rejeitar.
 const resposta = (corpo, tipo = 'application/json') => () => Promise.resolve(new Response(corpo, { headers: { 'content-type': tipo } }))
+Dados.api = ''
 globalThis.fetch = () => assert.fail('sem api não busca nada')
 assert.equal((await Dados.carregar()).fonte, 'snapshot')
 Dados.api = 'https://script.google.com/macros/s/teste/exec'
@@ -138,7 +139,7 @@ const planilha = {
   insertSheet: nome => (abas[nome] = aba([])),
 }
 const gs = vm.createContext({
-  SpreadsheetApp: { getActiveSpreadsheet: () => planilha },
+  SpreadsheetApp: { openById: id => (assert.equal(id, '1Nke-rjlnESKqRq_0IF_U92LZ5gjVVJtPhBPpw4r963Y'), planilha) },
   LockService: { getScriptLock: () => ({ waitLock: () => travas.push('+'), releaseLock: () => travas.push('-') }) },
   ContentService: { MimeType: { JSON: 'json' }, createTextOutput: texto => ({ setMimeType: () => JSON.parse(texto) }) },
 })
